@@ -3171,6 +3171,7 @@ window.SEPA_START = function (fresh) {
   /* ---------- who sees the bootcamp ---------- */
   function mySched() { var d = data(); if (!d || !S.me || isTrainer()) return null; return d.sched[norm(S.me.batch)] || null; }
   function cachedUnlock() { try { return localStorage.getItem('sepa-bcu-' + (S.me && S.me.uid)) === '1'; } catch (e) { return false; } }
+  function isAdminView() { return isTrainer() && !!window.SEPA_view && window.SEPA_view() === 'admin'; }
   function isPreview() { return !!(S.me && S.me.preview); }
   function unlocked() { if (isPreview()) return true; if (PG.bc) return !!PG.bc.unlocked; return cachedUnlock(); }
   function applies() { return !!mySched(); }
@@ -3455,7 +3456,7 @@ window.SEPA_START = function (fresh) {
     try { BCX.roster = await S.call('bootRoster', {}); }
     catch (e) { BCX.msg = e.message || 'Could not load the participants.'; if (!BCX.roster) BCX.roster = { people: [], batches: {} }; }
     BCX.rosterAt = Date.now(); BCX.rosterLoading = false;
-    if (current === 'bct' || /^bcr-/.test(current || '') || (current === 'home' && isTrainer())) rerender();
+    if (current === 'bct' || /^bcr-/.test(current || '') || (current === 'home' && isAdminView())) rerender();
   }
   function batches() {
     var d = data(), out = {};
@@ -3686,7 +3687,7 @@ window.SEPA_START = function (fresh) {
     var h = location.hash.slice(1) || 'home', html = null, page = 'home';
     if (BCX.rec && BCX.rec.state === 'live' && h !== current) { try { BCX.rec.recorder.stop(); } catch (e) {} stopTracks(); BCX.rec = null; }
     if (h === 'bct') { page = 'review'; html = trainerHTML(); }
-    else if (h === 'home' && isTrainer() && window.SEPA_dashHTML) { page = 'home'; html = window.SEPA_dashHTML(); }
+    else if (h === 'home' && isAdminView() && window.SEPA_dashHTML) { page = 'home'; html = window.SEPA_dashHTML(); }
     else if (/^bcr-[\w-]+-[123]$/.test(h)) { var m = /^bcr-([\w-]+)-([123])$/.exec(h); page = 'review'; html = reviewHTML(m[1], +m[2]); }
     else if (locked() && !ALLOWED_LOCKED.test(h)) { BCX.focusCard = true; location.replace('#home'); return; }
     else if (applies() && h === 'bootcamp') { page = 'home'; html = overviewHTML(); }
@@ -3722,12 +3723,12 @@ window.SEPA_START = function (fresh) {
       '<button class="tcard bccard" data-go="bct" data-bctab="people"><span class="num">BOOTCAMP</span><h3>Batches and homework</h3><p>' + (n ? n + ' to review · ' : '') + 'attendance, reviews and unlocking the course</p></button>' +
       '<button class="tcard" style="--u:var(--green)" data-go="content"><span class="num">COURSE CONTENT</span><h3>Edit the course</h3><p>Topics, lessons, quizzes, warm-ups, rubrics and bootcamp</p></button>' +
       (admin ? '<button class="tcard" style="--u:#5B4A9E" data-bctrain="1"><span class="num">ADMIN</span><h3>Add a trainer</h3><p>Register a new trainer or participant</p></button>' : '') + '</div>';
-    return head + tools + '<details class="essbox bcmine"><summary>My own practice</summary><div class="bcminebody">' + rest + '</div></details>' + help;
+    return head + tools + help;
   }
   var prevMe = mePage;
   mePage = function () {
     var h = prevMe();
-    if (isTrainer()) return trainerMe(h);
+    if (isAdminView()) return trainerMe(h);
     if (applies()) return '<div class="card"><button class="linkrow" data-go="bootcamp"><span>Teacher Bootcamp: homework and feedback</span>' + I.arrow + '</button></div>' + h;
     return h;
   };
@@ -3953,7 +3954,7 @@ window.SEPA_START = function (fresh) {
   var DASH = { batch: '', view: 'focus', open: {} };   // batch: '' = all, '~' = no batch, else a normalised batch name
   var STUCK_DAYS = 7, NOSTART_DAYS = 3, MAXROWS = 60;
   var api = function () { return window.SEPA_bcApi; };
-  var isTr = function () { return !!(S.me && S.me.role === 'trainer'); };
+  var isTr = function () { return !!(S.me && S.me.role === 'trainer' && window.SEPA_view && SEPA_view() === 'admin'); };
   var norm = function (s) { return String(s == null ? '' : s).trim().toLowerCase().replace(/\s+/g, ' '); };
   function daysSince(s) {
     if (!s) return null;
@@ -4066,7 +4067,7 @@ window.SEPA_START = function (fresh) {
 
   function dashHTML() {
     var A = api(), me = S.me || {}, admin = !!me.admin;
-    var head = '<header class="top"><img class="logo" src="' + LOGO + '" alt="Sparks English" width="150" height="30"><button class="iconbtn" data-go="search" aria-label="Search phrases">' + I.search + '</button>' + bellBtn() + '<button class="avbtn" data-go="me" aria-label="My account"><span data-initial>' + esc(((PG.name || 'Y').trim().charAt(0) || 'Y').toUpperCase()) + '</span></button></header>';
+    var head = '<header class="top"><img class="logo" src="' + LOGO + '" alt="Sparks English" width="150" height="30">' + bellBtn() + (window.SEPA_viewChip ? window.SEPA_viewChip() : '') + '</header>';
     var all = everyone();
     if (!all) { if (A) A.loadRoster(false); return head + '<div class="dhead"><div><small class="dk">' + (admin ? 'L&amp;D ADMIN' : 'TRAINER') + '</small><h1 class="title dtitle">My Teachers</h1></div></div><p class="pgstatus" role="status">Loading…</p>'; }
     // batch tabs
@@ -4165,4 +4166,157 @@ window.SEPA_START = function (fresh) {
   document.head.appendChild(css);
 })();
 /* END dash.js */
+/* ===== views.js ===== */
+/* =================== Two views for trainer accounts (version 2.3) ===================
+ * A trainer account chooses after every sign-in: "L&D Admin" (My Teachers: dashboard, participants, review, content)
+ * or "Teacher" (My Journey: the course as a participant). Participants never see this and always get the Teacher screens.
+ * The server still sees one trainer account; the views only change screens and navigation.
+ */
+(function () {
+  var KEY = 'sepa-view', VIEW = null, ORIG_NAV = null;
+  var prevSetNav = setNav, prevRoute = route, prevStart = startApp, prevHome = homePage, prevMe = mePage, prevOut = signOut;
+  var nav = function () { return document.querySelector('.tabbar nav'); };
+  function load() { try { var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && (o.v === 'admin' || o.v === 'teacher')) return o; } catch (e) {} return null; }
+  function store() { try { if (VIEW) localStorage.setItem(KEY, JSON.stringify({ v: VIEW, e: String(PG.email || '').toLowerCase() })); else localStorage.removeItem(KEY); } catch (e) {} }
+  var stored = load(); if (stored) VIEW = stored.v;   // cleared on sign-out and on every fresh sign-in
+  var trainerNow = function () { return !!(PG.trainer || (VIEW && PG.state === 'loading')); };
+  window.SEPA_view = function () { return trainerNow() && VIEW === 'admin' ? 'admin' : 'teacher'; };
+  var isAdmin = function () { return window.SEPA_view() === 'admin'; };
+
+  /* ---------- navigation ---------- */
+  var SV = function (p) { return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; };
+  function applyNav() {
+    var n = nav(); if (!n) return;
+    if (ORIG_NAV == null) ORIG_NAV = n.innerHTML;
+    if (!isAdmin()) { n.innerHTML = ORIG_NAV; prevSetNav(false); document.body.classList.remove('view-admin'); return; }
+    n.innerHTML = ORIG_NAV; prevSetNav(true);
+    var pick = function (k) { var b = n.querySelector('[data-nav="' + k + '"]'); return b ? b.outerHTML : ''; };
+    var mk = function (k, label, svg) { return '<button data-nav="' + k + '" aria-label="' + label + '">' + SV(svg) + label + '</button>'; };
+    n.innerHTML = pick('home') +
+      mk('trainer', 'Participants', '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16.5 14.6c2.7.3 4.5 2.2 4.5 5"/>') +
+      pick('review') +
+      mk('content', 'Content', '<path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5"/><path d="M8 13h8M8 17h5"/>') +
+      pick('me');
+    document.body.classList.add('view-admin');
+  }
+  setNav = function (trainer) {
+    if (!trainer) { VIEW = null; store(); applyNav(); return; }
+    var s = load(); if (VIEW && s && s.e && s.e !== String(PG.email || '').toLowerCase()) { VIEW = null; store(); }
+    applyNav(); route();
+  };
+  if (VIEW) applyNav();
+
+  /* ---------- chooser ---------- */
+  function chooserHTML() {
+    return '<div class="auth chooser"><section class="authhero"><span class="k">Welcome to</span><h1 style="display:flex;align-items:center;gap:.3em">' + (window.SEPA_ICON ? '<img alt="" src="' + window.SEPA_ICON + '" style="height:1.15em;width:1.15em;flex:none;margin-top:-.06em">' : '') + 'SEPA Course</h1>' +
+      '<p class="lead">Sparks English Proficiency Acceleration Course</p>' +
+      '<div class="vbox"><b>Teachers</b><span>Open <b>My Journey</b>: your bootcamp, lessons, practice, feedback and level.</span></div>' +
+      '<div class="vbox"><b>L&amp;D Admin</b><span><b>My Teachers</b> opens only for emails registered as trainers by L&amp;D.</span></div></section>' +
+      '<section class="card authcard"><img class="logo" src="' + LOGO + '" alt="Sparks English" width="170" height="34"><span class="eyebrow">Welcome, L&amp;D team</span><h2>Where would you like to go?</h2>' +
+      '<p class="authsub">Your email is registered as both an L&amp;D Admin and a teacher.</p>' +
+      '<button class="vcard" data-vpick="admin"><small>L&amp;D ADMIN</small><b>My Teachers</b><span>Top Focus, leaderboard, homework reviews, bootcamp and course content</span></button>' +
+      '<button class="vcard" data-vpick="teacher"><small>TEACHER</small><b>My Journey</b><span>Bootcamp, course lessons, practice, feedback and level</span></button>' +
+      '<hr><p class="authsub">Signed in as <b>' + esc(PG.email || (SESSION && SESSION.email) || '') + '</b>. <button type="button" class="linkbtn" data-vout="1">Sign out</button></p></section></div>';
+  }
+  function showChooser() {
+    current = 'chooser';
+    closeMenu();
+    document.body.classList.add('signedout');
+    app.innerHTML = chooserHTML();
+    scrollTo(0, 0);
+  }
+  function setView(v, quiet) {
+    VIEW = v; store(); closeMenu();
+    document.body.classList.remove('signedout');
+    applyNav();
+    if (!quiet) { if (location.hash === '#home') route(); else location.hash = 'home'; }
+  }
+
+  /* ---------- route guard ---------- */
+  var ADMIN_OK = /^(home|trainer|review|rvitem|rubric|content|bct|bcr-[\w-]+-[123]|me|help|notifs)$/;
+  var TEACHER_NO = /^(trainer|review|rvitem|content|bct|bcr-[\w-]+-[123])$/;
+  route = function () {
+    if (SESSION && trainerNow()) {
+      if (!VIEW) return showChooser();
+      else {
+        var h = (location.hash || '#home').slice(1) || 'home';
+        if (document.body.classList.contains('signedout')) document.body.classList.remove('signedout');
+        if (isAdmin() ? !ADMIN_OK.test(h) : TEACHER_NO.test(h)) history.replaceState(null, '', '#home');
+      }
+    }
+    prevRoute.apply(this, arguments);
+    if (SESSION && trainerNow() && VIEW) syncNav();
+  };
+  function syncNav() {
+    var h = (location.hash || '#home').slice(1) || 'home';
+    document.body.classList.toggle('view-admin', isAdmin());
+    if (!isAdmin()) return;
+    var k = h === 'home' ? 'home' : h === 'trainer' ? 'trainer' : /^(review|rvitem|rubric)$/.test(h) ? 'review' : /^(content|bct)$|^bcr-/.test(h) ? 'content' : 'me';
+    document.querySelectorAll('.tabbar [data-nav]').forEach(function (b) { if (b.dataset.nav === k) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  }
+  startApp = function (fresh) { if (fresh) { VIEW = null; store(); } prevStart(fresh); };
+  signOut = function () { VIEW = null; store(); closeMenu(); document.body.classList.remove('view-admin'); return prevOut.apply(this, arguments); };
+
+  /* ---------- header chip and menu ---------- */
+  window.SEPA_viewChip = function () {
+    var a = isAdmin();
+    return '<button class="vchip ' + (a ? 'admin' : 'teacher') + '" data-vmenu="1" aria-haspopup="menu" aria-label="View: ' + (a ? 'L&amp;D Admin' : 'Teacher') + '. Switch view">' + (a ? 'L&amp;D ADMIN' : 'TEACHER') + ' ▾</button>' +
+      '<button class="avbtn" data-vmenu="1" aria-haspopup="menu" aria-label="Account and view menu"><span data-initial>' + esc(((PG.name || 'Y').trim().charAt(0) || 'Y').toUpperCase()) + '</span></button>';
+  };
+  homePage = function () {
+    var h = prevHome();
+    return PG.trainer ? h.replace(/<button class="avbtn" data-go="me" aria-label="My account">[\s\S]*?<\/button>/, window.SEPA_viewChip()) : h;
+  };
+  mePage = function () {
+    var h = prevMe();
+    if (!PG.trainer) return h;
+    if (!isAdmin()) h = h.replace(/<button class="cont" data-go="trainer">[\s\S]*?<\/button>/, '');
+    var other = isAdmin() ? 'Teacher view · My Journey' : 'L&amp;D Admin view · My Teachers';
+    var row = '<div class="card"><button class="linkrow" data-vpick="' + (isAdmin() ? 'teacher' : 'admin') + '"><span>Switch to ' + other + '</span>' + I.arrow + '</button></div>';
+    var i = h.indexOf('</section>');
+    return i < 0 ? h + row : h.slice(0, i + 10) + row + h.slice(i + 10);
+  };
+  function closeMenu() { var m = document.getElementById('vmenu'); if (m) m.remove(); }
+  function openMenu() {
+    closeMenu();
+    var a = isAdmin(), m = document.createElement('div');
+    m.id = 'vmenu'; m.className = 'vmenu card'; m.setAttribute('role', 'menu');
+    m.innerHTML = '<div class="vwho"><b>' + esc(PG.name || 'You') + '</b><small>' + esc(PG.email || '') + '</small><span class="vtag ' + (a ? 'admin' : 'teacher') + '">' + (a ? 'L&amp;D ADMIN view' : 'TEACHER view') + '</span></div>' +
+      '<button role="menuitem" class="vitem" data-vpick="' + (a ? 'teacher' : 'admin') + '">Switch to ' + (a ? 'Teacher view · My Journey' : 'L&amp;D Admin view · My Teachers') + '</button>' +
+      '<button role="menuitem" class="vitem" data-go="me">My account</button>' +
+      '<button role="menuitem" class="vitem" data-vout="1">Sign out</button>';
+    document.body.appendChild(m);
+    var f = m.querySelector('.vitem'); if (f) f.focus();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-vpick],[data-vmenu],[data-vout]');
+    if (!t) { if (!e.target.closest('#vmenu')) closeMenu(); return; }
+    if (t.dataset.vpick) return setView(t.dataset.vpick);
+    if (t.hasAttribute('data-vout')) { closeMenu(); return signOut(); }
+    if (document.getElementById('vmenu')) closeMenu(); else openMenu();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+  window.addEventListener('hashchange', closeMenu);
+
+  var css = document.createElement('style');
+  css.textContent = [
+    '.vbox{border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.1);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;margin-top:10px}',
+    '.vbox span{font-size:14px;opacity:.92}',
+    '.vcard{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:16px;padding:14px 16px;margin-top:10px;cursor:pointer;font:inherit;color:var(--ink)}',
+    '.vcard small{font-size:11.5px;font-weight:800;letter-spacing:.1em;color:var(--blue)}.vcard b{font-size:22px}.vcard span{font-size:14px;color:var(--muted,#5b6577)}',
+    '.vcard:hover,.vcard:focus-visible{border-color:var(--deep);box-shadow:0 0 0 3px rgba(11,42,111,.12)}',
+    '.vchip{border:0;border-radius:999px;font:inherit;font-size:11.5px;font-weight:800;letter-spacing:.08em;padding:7px 11px;cursor:pointer;color:#fff}',
+    '.vchip.admin{background:var(--deep)}.vchip.teacher{background:var(--green)}',
+    '.top:has(.vchip){gap:8px}',
+    '.vmenu{position:fixed;top:66px;right:16px;z-index:90;width:min(320px,calc(100vw - 32px));padding:8px;display:flex;flex-direction:column;gap:2px;box-shadow:0 12px 36px rgba(11,42,111,.22)}',
+    '.vwho{display:flex;flex-direction:column;gap:2px;padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}.vwho small{color:var(--muted,#5b6577);word-break:break-all}',
+    '.vtag{align-self:flex-start;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:.08em;color:#fff;border-radius:999px;padding:3px 9px}.vtag.admin{background:var(--deep)}.vtag.teacher{background:var(--green)}',
+    '.vitem{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-weight:700;padding:11px 10px;border-radius:10px;cursor:pointer;color:var(--ink)}.vitem:hover,.vitem:focus-visible{background:var(--ysoft)}',
+    'body.view-admin{border-top:4px solid var(--deep)}',
+    'body.view-admin .tabbar [aria-current="page"]{color:var(--deep)}',
+    '@media (min-width:760px){body.view-admin .tabbar [aria-current="page"]{background:rgba(11,42,111,.1)}}'
+  ].join('');
+  document.head.appendChild(css);
+})();
+/* END views.js */
 /* END app.js */
