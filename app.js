@@ -4069,7 +4069,7 @@ window.SEPA_START = function (fresh) {
     var A = api(), me = S.me || {}, admin = !!me.admin;
     var head = '<header class="top"><img class="logo" src="' + LOGO + '" alt="Sparks English" width="150" height="30">' + bellBtn() + (window.SEPA_viewChip ? window.SEPA_viewChip() : '') + '</header>';
     var all = everyone();
-    if (!all) { if (A) A.loadRoster(false); return head + '<div class="dhead"><div><small class="dk">' + (admin ? 'L&amp;D ADMIN' : 'TRAINER') + '</small><h1 class="title dtitle">My Teachers</h1></div></div><p class="pgstatus" role="status">Loading…</p>'; }
+    if (!all) { if (A) A.loadRoster(false); return head + '<div class="dhead"><div><small class="dk">' + 'L&amp;D ADMIN' + '</small><h1 class="title dtitle">My Teachers</h1></div></div><p class="pgstatus" role="status">Loading…</p>'; }
     // batch tabs
     var counts = {}, names = {};
     all.forEach(function (p) { counts[p.bk] = (counts[p.bk] || 0) + 1; names[p.bk] = p.batch || 'No batch'; });
@@ -4087,7 +4087,7 @@ window.SEPA_START = function (fresh) {
       '<span class="dsep" aria-hidden="true"></span><small class="dsec">CONTENT</small>' + '<button class="dmi" data-go="bct" data-bctab="people"><span class="dmg" aria-hidden="true">▣</span><span>Bootcamp</span></button>' + go('content', '✎', 'Course content') + (admin ? '<button class="dmi" data-bctrain="1"><span class="dmg" aria-hidden="true">+</span><span>Add a trainer</span></button>' : '') + '</nav>';
     var body = DASH.view === 'board' ? boardHTML(list) : DASH.view === 'quiz' ? quizHTML(list) : focusHTML(L);
     var ttl = DASH.view === 'board' ? 'Leaderboard' : DASH.view === 'quiz' ? 'Quiz analysis' : 'Top Focus';
-    return head + '<div class="dhead"><div><small class="dk">' + (admin ? 'L&amp;D ADMIN' : 'TRAINER') + ' · ' + esc((DASH.batch ? names[DASH.batch] : 'All batches').toUpperCase()) + '</small><h1 class="title dtitle">My Teachers</h1></div>' +
+    return head + '<div class="dhead"><div><small class="dk">' + 'L&amp;D ADMIN' + ' · ' + esc((DASH.batch ? names[DASH.batch] : 'All batches').toUpperCase()) + '</small><h1 class="title dtitle">My Teachers</h1></div>' +
       '<div class="dacts"><button class="btn" data-drefresh="1">↻ Refresh</button><button class="btn" data-dcsv="1">Export CSV</button></div></div>' +
       '<div class="dtabs" role="tablist" aria-label="Batch"><button role="tab" class="chip' + (!DASH.batch ? ' on' : '') + '" aria-selected="' + !DASH.batch + '" data-dbatch="">All batches <b>' + all.length + '</b></button>' +
       keys.map(function (k) { return '<button role="tab" class="chip' + (DASH.batch === k ? ' on' : '') + '" aria-selected="' + (DASH.batch === k) + '" data-dbatch="' + esc(k) + '">' + esc(names[k]) + ' <b>' + counts[k] + '</b></button>'; }).join('') + '</div>' +
