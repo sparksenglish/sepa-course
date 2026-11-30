@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SEPA Course has moved</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F6F7F0">
+<link rel="manifest" href="/sepa-course/manifest.webmanifest">
+<link rel="icon" href="/sepa-course/icon-128.png" type="image/png">
+<style>
+  :root { color-scheme: light dark; --bg:#F6F7F0; --ink:#1B2418; --mute:#5C6657; --brand:#2F6B3A; --card:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#10150E; --ink:#EEF2E8; --mute:#A3AD9C; --brand:#7CC38A; --card:#182015; } }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px 16px; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { width:100%; max-width:420px; background:var(--card); border-radius:16px; padding:28px 22px; box-shadow:0 1px 3px rgba(0,0,0,.12); text-align:center; }
+  h1 { font-size:22px; margin:0 0 8px; }
+  p { margin:8px 0; color:var(--mute); }
+  a.btn { display:block; margin:20px 0 8px; padding:14px 16px; border-radius:12px; background:var(--brand); color:#fff; font-weight:600; text-decoration:none; }
+  @media (prefers-color-scheme: dark) { a.btn { color:#10150E; } }
+  small { color:var(--mute); }
+</style>
+</head>
+<body>
+<main>
+  <h1>SEPA Course has moved</h1>
+  <p>The course now lives at a new address. You will be taken there in <b id="n">5</b> seconds.</p>
+  <a class="btn" id="go" href="https://sepabootcamp.pages.dev/">Open the SEPA Course</a>
+  <p>Please sign in again there. If you added the old app to your home screen, add the new one and remove the old icon.</p>
+  <p lang="id"><small>Kursus SEPA sudah pindah ke alamat baru. Masuk lagi di sana. Kalau kamu memasang aplikasi lama di layar utama, pasang yang baru dan hapus ikon lama.</small></p>
+</main>
+<script>
+(function () {
+  // keep what came after the address (?query and #hash), so a link to a lesson still arrives at the lesson
+  var url = "https://sepabootcamp.pages.dev/" + location.search + location.hash;
+  document.getElementById('go').href = url;
+  var n = 5, el = document.getElementById('n');
+  var t = setInterval(function () { n--; el.textContent = n; if (n <= 0) { clearInterval(t); location.replace(url); } }, 1000);
+})();
+</script>
+</body>
+</html>
